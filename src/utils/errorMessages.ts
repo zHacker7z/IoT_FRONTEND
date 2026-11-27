@@ -53,3 +53,37 @@ export function describeError(error: ApiError): ErrorDescription {
     }
   }
 }
+
+export function describeWeatherError(error: ApiError): ErrorDescription {
+  switch (error.kind) {
+    case 'timeout':
+      return {
+        title: 'O serviço de meteorologia demorou para responder',
+        message: 'A conexão está lenta ou a Open-Meteo está temporariamente sobrecarregada. Tente novamente em instantes.',
+        technical: `${error.message} Endereço: ${error.url}`,
+      }
+    case 'http':
+      return {
+        title: 'O serviço de meteorologia respondeu com erro',
+        message:
+          error.status === 429
+            ? 'Foram feitas muitas consultas seguidas à Open-Meteo. Aguarde alguns minutos ou aumente VITE_WEATHER_REFRESH_MINUTES.'
+            : 'Não foi possível obter a previsão da região agora.',
+        technical: `Código HTTP ${error.status ?? 'desconhecido'}. Endereço: ${error.url}`,
+      }
+    case 'invalid-response':
+      return {
+        title: 'Não foi possível obter a previsão para a região configurada',
+        message: error.message,
+        technical: `${error.message}${error.url ? ` Endereço: ${error.url}` : ''}`,
+      }
+    case 'network':
+    case 'aborted':
+    default:
+      return {
+        title: 'Sem conexão com o serviço de meteorologia',
+        message: 'Verifique se o dispositivo tem acesso à internet para consultar a Open-Meteo.',
+        technical: `Não foi possível alcançar o serviço externo de previsão. Endereço: ${error.url}`,
+      }
+  }
+}

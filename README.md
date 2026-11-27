@@ -11,7 +11,7 @@ Este repositório contém **apenas o frontend**. O backend (API na VPS) e o prog
 | --- | --- |
 | Leitura atual (temperatura e umidade) | Pronta. Aguarda a URL da API e o caminho do endpoint (`VITE_API_BASE_URL`, `VITE_API_LATEST_PATH`). |
 | Histórico e gráficos | Pronto. Aguarda o caminho do endpoint de histórico (`VITE_API_HISTORY_PATH`). Sem ele, a seção informa que o histórico não está disponível. |
-| Previsão do tempo | **Não disponível.** O backend não fornece previsão e nenhuma fonte externa foi definida. A seção explica a ausência e não exibe dados simulados. |
+| Previsão do tempo | Pronta. Consulta a API pública da **Open-Meteo** (gratuita e sem chave privada) para a região definida em `VITE_WEATHER_CITY` ou `VITE_WEATHER_LAT`/`VITE_WEATHER_LON`, de forma separada das leituras dos sensores. |
 | Status do sistema | Pronto. Mostra se a API respondeu, horário da última consulta e da última medição, e aviso de dados desatualizados. |
 
 Quando o repositório foi analisado, não havia documentação da API, `.env` nem exemplos de resposta. Por isso **nenhum endpoint foi
@@ -100,8 +100,15 @@ docker run -d --name monitoramento-ambiental-frontend -p 3001:80 monitoramento-a
 | `VITE_API_FIELD_TEMPERATURE` | Não | — | Nome do campo de temperatura no JSON (aceita `a.b`). |
 | `VITE_API_FIELD_HUMIDITY` | Não | — | Nome do campo de umidade no JSON (aceita `a.b`). |
 | `VITE_API_FIELD_TIMESTAMP` | Não | — | Nome do campo com o horário da medição (aceita `a.b`). |
+| `VITE_WEATHER_CITY` | Não** | — | Cidade/município da previsão regional na Open-Meteo (ex.: `São Carlos, SP`). |
+| `VITE_WEATHER_LAT` | Não** | — | Latitude da região (`-90` a `90`); quando informada com `VITE_WEATHER_LON`, dispensa geocoding. |
+| `VITE_WEATHER_LON` | Não** | — | Longitude da região (`-180` a `180`), usada em par com `VITE_WEATHER_LAT`. |
+| `VITE_WEATHER_LOCATION_NAME` | Não | — | Rótulo opcional exibido na seção de previsão (ex.: `Campus — São Carlos, SP`). |
+| `VITE_WEATHER_REFRESH_MINUTES` | Não | `30` | Intervalo de atualização automática da previsão do tempo em minutos (`0` desativa). |
 
-\* É preciso informar pelo menos um dos dois endpoints. Se só o histórico for informado, a leitura atual é o ponto mais recente dele.
+\* É preciso informar pelo menos um dos dois endpoints da API dos sensores. Se só o histórico for informado, a leitura atual é o ponto mais recente dele.
+
+\*\* Para ativar a seção **Previsão do tempo**, informe `VITE_WEATHER_CITY` ou o par `VITE_WEATHER_LAT` e `VITE_WEATHER_LON`.
 
 Nenhuma dessas variáveis é secreta, e nenhuma deve ser: tudo o que começa com `VITE_` fica visível no navegador.
 
@@ -138,11 +145,11 @@ Se o painel for publicado em HTTPS, a API também precisa estar em HTTPS; caso c
 
 ## Previsão do tempo
 
-O backend não oferece dados meteorológicos. Para ativar a seção:
+A seção **Previsão do tempo** consome diretamente a API pública da [Open-Meteo](https://open-meteo.com/) (HTTPS, CORS liberado e sem necessidade de chave de API), mantendo ciclo de atualização e tratamento de falhas **totalmente independentes** da API dos sensores do Raspberry Pi:
 
-1. Criar um endpoint de previsão no backend;
-
-Serviços que exigem chave privada não devem ser chamados pelo frontend: a chave ficaria exposta.
+- Exibe a condição externa atual da região (temperatura externa, sensação térmica, umidade externa, vento, chuva no momento e condição do céu) e a previsão diária para os próximos 5 dias (mínima, máxima e probabilidade de chuva).
+- Configura-se por cidade (`VITE_WEATHER_CITY`, resolvida via Geocoding API da Open-Meteo e mantida em cache na sessão) ou por coordenadas diretas (`VITE_WEATHER_LAT` e `VITE_WEATHER_LON`).
+- Atualiza automaticamente a cada 30 minutos por padrão (`VITE_WEATHER_REFRESH_MINUTES`) e continua funcionando mesmo que a API local dos sensores não esteja configurada ou esteja indisponível.
 
 ## O que o painel faz
 

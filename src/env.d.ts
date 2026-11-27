@@ -11,6 +11,11 @@ interface ImportMetaEnv {
   readonly VITE_API_FIELD_TEMPERATURE?: string
   readonly VITE_API_FIELD_HUMIDITY?: string
   readonly VITE_API_FIELD_TIMESTAMP?: string
+  readonly VITE_WEATHER_CITY?: string
+  readonly VITE_WEATHER_LAT?: string
+  readonly VITE_WEATHER_LON?: string
+  readonly VITE_WEATHER_LOCATION_NAME?: string
+  readonly VITE_WEATHER_REFRESH_MINUTES?: string
 }
 
 interface ImportMeta {

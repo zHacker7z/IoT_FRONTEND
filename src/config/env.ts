@@ -21,9 +21,28 @@ export interface ConfigStatus {
   issues: string[]
 }
 
+export type WeatherLocationConfig =
+  | { kind: 'coordinates'; latitude: number; longitude: number; label: string | null }
+  | { kind: 'city'; query: string; label: string | null }
+
+export interface WeatherConfig {
+  location: WeatherLocationConfig | null
+  timeoutMs: number
+  /** 0 desativa a atualização automática da previsão. */
+  refreshIntervalMs: number
+}
+
+export interface WeatherConfigStatus {
+  isConfigured: boolean
+  /** Verdadeiro quando o usuário preencheu algo inválido (ex.: latitude fora de faixa ou só metade do par). */
+  hasInvalidInput: boolean
+  issues: string[]
+}
+
 const DEFAULT_TIMEOUT_MS = 10_000
 const DEFAULT_REFRESH_SECONDS = 60
 const DEFAULT_STALE_MINUTES = 15
+const DEFAULT_WEATHER_REFRESH_MINUTES = 30
 
 function readText(value: string | undefined): string | null {
   const trimmed = value?.trim()
@@ -81,6 +100,72 @@ function describeConfig(config: AppConfig): ConfigStatus {
 }
 
 export const configStatus: ConfigStatus = describeConfig(appConfig)
+
+function readCoordinate(text: string, min: number, max: number): number | null {
+  const parsed = Number(text.replace(',', '.'))
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null
+  return parsed
+}
+
+export interface RawWeatherEnv {
+  readonly VITE_WEATHER_CITY?: string
+  readonly VITE_WEATHER_LAT?: string
+  readonly VITE_WEATHER_LON?: string
+  readonly VITE_WEATHER_LOCATION_NAME?: string
+  readonly VITE_WEATHER_REFRESH_MINUTES?: string
+  readonly VITE_API_TIMEOUT_MS?: string
+}
+
+export function parseWeatherEnv(raw: RawWeatherEnv): { config: WeatherConfig; status: WeatherConfigStatus } {
+  const latText = readText(raw.VITE_WEATHER_LAT)
+  const lonText = readText(raw.VITE_WEATHER_LON)
+  const cityText = readText(raw.VITE_WEATHER_CITY)
+  const label = readText(raw.VITE_WEATHER_LOCATION_NAME)
+  const timeoutMs = readNumber(raw.VITE_API_TIMEOUT_MS, DEFAULT_TIMEOUT_MS, false)
+  const refreshIntervalMs = readNumber(raw.VITE_WEATHER_REFRESH_MINUTES, DEFAULT_WEATHER_REFRESH_MINUTES, true) * 60_000
+
+  const issues: string[] = []
+  let hasInvalidInput = false
+  let location: WeatherLocationConfig | null = null
+
+  if (latText !== null || lonText !== null) {
+    if (latText === null || lonText === null) {
+      hasInvalidInput = true
+      issues.push('Informe tanto VITE_WEATHER_LAT quanto VITE_WEATHER_LON (ou deixe ambos vazios para usar VITE_WEATHER_CITY).')
+    } else {
+      const latitude = readCoordinate(latText, -90, 90)
+      const longitude = readCoordinate(lonText, -180, 180)
+      if (latitude === null) {
+        hasInvalidInput = true
+        issues.push('VITE_WEATHER_LAT deve ser um número entre -90 e 90.')
+      }
+      if (longitude === null) {
+        hasInvalidInput = true
+        issues.push('VITE_WEATHER_LON deve ser um número entre -180 e 180.')
+      }
+      if (latitude !== null && longitude !== null) {
+        location = { kind: 'coordinates', latitude, longitude, label }
+      }
+    }
+  } else if (cityText !== null) {
+    location = { kind: 'city', query: cityText, label }
+  } else {
+    issues.push('Defina VITE_WEATHER_CITY ou o par VITE_WEATHER_LAT e VITE_WEATHER_LON.')
+  }
+
+  return {
+    config: { location, timeoutMs, refreshIntervalMs },
+    status: {
+      isConfigured: !hasInvalidInput && location !== null,
+      hasInvalidInput,
+      issues,
+    },
+  }
+}
+
+const parsedWeather = parseWeatherEnv(env)
+export const weatherConfig: WeatherConfig = parsedWeather.config
+export const weatherConfigStatus: WeatherConfigStatus = parsedWeather.status
 
 /** Página em HTTPS chamando API em HTTP: o navegador bloqueia (conteúdo misto). */
 export function isMixedContent(config: AppConfig = appConfig): boolean {

@@ -95,10 +95,12 @@ export function DashboardPage() {
         </SectionBoundary>
 
         <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-12">
-          <WeatherSection className="lg:col-span-6" />
-          <SectionBoundary name="o status do sistema" className="lg:col-span-6">
+          <SectionBoundary name="a previsão do tempo" className="lg:col-span-7">
+            <WeatherSection className="lg:col-span-7" now={now} />
+          </SectionBoundary>
+          <SectionBoundary name="o status do sistema" className="lg:col-span-5">
             <SystemStatus
-              className="lg:col-span-6"
+              className="lg:col-span-5"
               connection={data.connection}
               lastSuccessAt={snapshot?.receivedAt ?? null}
               lastAttemptAt={data.lastAttemptAt}

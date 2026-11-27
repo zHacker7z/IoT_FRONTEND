@@ -1,9 +1,9 @@
 import { toApiError } from '../services/httpClient'
 import type { ApiError, ConnectionState, DashboardSnapshot } from '../types/api'
 
-export interface EnvironmentDataState {
+export interface EnvironmentDataState<TSnapshot extends { receivedAt: Date } = DashboardSnapshot> {
   /** Último resultado bem-sucedido; continua disponível quando uma atualização posterior falha. */
-  snapshot: DashboardSnapshot | null
+  snapshot: TSnapshot | null
   /** Erro da tentativa mais recente, ou `null` se ela deu certo. */
   error: ApiError | null
   connection: ConnectionState
@@ -14,15 +14,15 @@ export interface EnvironmentDataState {
   lastAttemptAt: Date | null
 }
 
-export interface EnvironmentStoreOptions {
+export interface EnvironmentStoreOptions<TSnapshot extends { receivedAt: Date } = DashboardSnapshot> {
   isConfigured: boolean
   refreshIntervalMs: number
-  fetchSnapshot: (signal: AbortSignal) => Promise<DashboardSnapshot>
+  fetchSnapshot: (signal: AbortSignal) => Promise<TSnapshot>
 }
 
-export interface EnvironmentStore {
+export interface EnvironmentStore<TSnapshot extends { receivedAt: Date } = DashboardSnapshot> {
   subscribe: (listener: () => void) => () => void
-  getSnapshot: () => EnvironmentDataState
+  getSnapshot: () => EnvironmentDataState<TSnapshot>
   refresh: () => void
 }
 
@@ -34,9 +34,13 @@ const hasDocument = () => typeof document !== 'undefined'
  * - Nunca sobrepõe requisições: a próxima só é agendada quando a anterior termina.
  * - Com a aba em segundo plano, a atualização automática espera a aba voltar.
  */
-export function createEnvironmentStore({ isConfigured, refreshIntervalMs, fetchSnapshot }: EnvironmentStoreOptions): EnvironmentStore {
+export function createEnvironmentStore<TSnapshot extends { receivedAt: Date } = DashboardSnapshot>({
+  isConfigured,
+  refreshIntervalMs,
+  fetchSnapshot,
+}: EnvironmentStoreOptions<TSnapshot>): EnvironmentStore<TSnapshot> {
   // A primeira consulta começa assim que alguém assina, então o estado inicial já é "carregando".
-  let state: EnvironmentDataState = {
+  let state: EnvironmentDataState<TSnapshot> = {
     snapshot: null,
     error: null,
     connection: isConfigured ? 'checking' : 'not-configured',
@@ -51,7 +55,7 @@ export function createEnvironmentStore({ isConfigured, refreshIntervalMs, fetchS
   let pendingWhileHidden = false
   let active = false
 
-  const update = (patch: Partial<EnvironmentDataState>) => {
+  const update = (patch: Partial<EnvironmentDataState<TSnapshot>>) => {
     state = { ...state, ...patch }
     listeners.forEach((listener) => listener())
   }
